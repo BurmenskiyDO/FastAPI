@@ -50,3 +50,8 @@ async def delete_user(session: AsyncSession, user_id: int) -> bool:
     except SQLAlchemyError:
         await session.rollback()
         raise
+
+async def list_users(session:AsyncSession,offset:int = 0, limit:int = 10) -> list[UserRead]:
+    result = await session.execute(select(User).order_by(User.id).offset(offset).limit(limit))
+    users = result.scalars().all()
+    return [UserRead.model_validate(user) for user in users]

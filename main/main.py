@@ -4,7 +4,7 @@ from log.logger import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
-from fastapi import FastAPI, Depends, HTTPException, Response, status
+from fastapi import FastAPI, Depends, HTTPException, Query, Response, status
 
 import crud.user as user_crud 
 import crud.storage as storage_crud
@@ -48,7 +48,7 @@ async def delete_user(user_id: int, session: AsyncSession = Depends(get_db)):
 @app.patch("/users/{user_id}", response_model=UserRead)
 async def update_user(user_id: int, user_update: UserUpdate, session: AsyncSession = Depends(get_db)):
     try:
-        updated_user = await user_crud.update_user(session,user_id, user_update)
+        updated_user = await user_crud.update_user(session, user_id, user_update)
         if not updated_user:
             logger.warning(f"User with id {user_id} not found(Update)")
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
@@ -57,11 +57,15 @@ async def update_user(user_id: int, user_update: UserUpdate, session: AsyncSessi
     except IntegrityError:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="User with this email already exists")
     
+@app.get("/users", response_model=list[UserRead])
+async def list_users(offset:int = Query(default=0,ge=0),limit:int=Query(default=10,ge=0),session:AsyncSession = Depends(get_db)):
+    users = await user_crud.list_users(session,offset,limit)
+    return users
 
 
 @app.post("/storages", response_model=StorageRead, status_code=status.HTTP_201_CREATED)
 async def add_storage(storage_create: StorageCreate, session: AsyncSession = Depends(get_db)):
-    storage = await storage_crud.create_storage(session,storage_create)
+    storage = await storage_crud.create_storage(session, storage_create)
     logger.info(f"Storage created: {storage.id}")
     return storage
 
@@ -94,3 +98,7 @@ async def delete_storage(storage_id: int, session: AsyncSession = Depends(get_db
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+@app.get("/storages", response_model=list[StorageRead])
+async def list_storages(offset:int=Query(default=0,ge=0),limit:int=Query(default=10,ge=0),session:AsyncSession = Depends(get_db)):
+    storages = await storage_crud.list_storages(session,offset,limit)
+    return storages

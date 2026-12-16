@@ -50,3 +50,8 @@ async def delete_storage(session: AsyncSession, storage_id: int) -> bool:
     except SQLAlchemyError:
         await session.rollback()
         raise
+    
+async def list_storages(session:AsyncSession, offset:int = 0, limit:int=10) -> list[StorageRead]:
+    result = await session.execute(select(Storage).order_by(Storage.id).offset(offset).limit(limit))
+    storages = result.scalars().all()
+    return storages
