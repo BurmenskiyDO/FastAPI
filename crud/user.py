@@ -55,3 +55,9 @@ async def list_users(session:AsyncSession,offset:int = 0, limit:int = 10) -> lis
     result = await session.execute(select(User).order_by(User.id).offset(offset).limit(limit))
     users = result.scalars().all()
     return [UserRead.model_validate(user) for user in users]
+
+
+async def get_user_by_mail(session:AsyncSession,email:str)-> User | None:
+    result = await session.execute(select(User).where(User.email==email))
+    return result.scalar_one_or_none()
+        

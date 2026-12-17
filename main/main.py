@@ -1,16 +1,18 @@
+from pathlib import Path
+from fastapi.templating import Jinja2Templates
 from db.db import get_db
 from log.logger import logger
-
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
-
-from fastapi import FastAPI, Depends, HTTPException, Query, Response, status
-
+from fastapi import FastAPI, Depends, HTTPException, Query, Response, status, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 import crud.user as user_crud 
 import crud.storage as storage_crud
-
 from schemas.storage import StorageCreate, StorageRead, StorageUpdate
 from schemas.user import UserCreate, UserRead, UserUpdate
+from typing import Annotated
+from pwdlib import PasswordHash 
+
 
 app = FastAPI()
 
@@ -102,3 +104,52 @@ async def delete_storage(storage_id: int, session: AsyncSession = Depends(get_db
 async def list_storages(offset:int=Query(default=0,ge=0),limit:int=Query(default=10,ge=0),session:AsyncSession = Depends(get_db)):
     storages = await storage_crud.list_storages(session,offset,limit)
     return storages
+
+
+
+base_directory = Path(__file__).resolve().parent.parent
+templates = Jinja2Templates(directory=base_directory/"templates")
+password_hash = PasswordHash.recommended()
+
+@app.get("/register",response_class=HTMLResponse)
+async def register_page(request:Request):
+    return templates.TemplateResponse(request=request,name="register.html",context={})
+
+
+@app.post("/register", response_class=HTMLResponse)
+async def register_send(request: Request, username: Annotated[str,Form()],
+                   email: Annotated[str,Form()],password:Annotated[str,Form()],password_confirmation:Annotated[str,Form()],
+                   session:AsyncSession = Depends(get_db)):
+    if password != password_confirmation:
+        return templates.TemplateResponse(request=request,name="register.html",
+                                          context={"ERROR":"Passwords do not match", "username":username,"email":email},
+                                          status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
+        
+    user = UserCreate(username=username,email=email,password=password_hash.hash(password))
+    
+    try:
+        await user_crud.create_user(session,user)
+    except IntegrityError:
+        return templates.TemplateResponse(
+            request=request,name="register.html",
+            context={"ERROR":"User with this email already exists","username":username,"email":email},
+            status_code=status.HTTP_409_CONFLICT)
+    return RedirectResponse(url="/login",status_code=status.HTTP_303_SEE_OTHER)
+
+@app.get("/login", response_class =HTMLResponse)
+async def login_page(request:Request):
+    return templates.TemplateResponse(request=request,name="login.html",context={})
+
+@app.post("/login")
+async def login_send(request: Request, email: Annotated[str,Form()],
+                     password: Annotated[str,Form()],session: AsyncSession = Depends(get_db)):
+    user = await user_crud.get_user_by_mail(session,email)
+    
+    if user is None or not password_hash.verify(password,user.password):
+        return templates.TemplateResponse(request=request,name="login.html",
+                                          context={"ERROR_REGISTRATIN_FAILED":"Registration failed","email":email},
+                                          status_code=status.HTTP_401_UNAUTHORIZED)
+    return templates.TemplateRespone(request=request,
+                                    name="login.html",
+                                    context={"SUCCESS": "Authentication complete", "email": email})
+    

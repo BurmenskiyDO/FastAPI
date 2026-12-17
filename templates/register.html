@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SIGN UP</title>
+</head>
+<body>
+    <h1>SIGN UP</h1>
+
+    {% if ERROR %}
+    <p class="error">{{ ERROR }}</p>
+    {% endif %}
+
+    <form action="/register" method="post">
+        <label>
+            Email:
+            <input name="email" type="email" required>
+        </label>
+
+        <label>
+            Enter your username:
+            <input name="username" required>
+        </label>
+
+        <label>
+            Enter your password:
+            <input name="password" type="password" required>
+        </label>
+
+        <label>
+            Confirm your password:
+            <input name="password_confirmation" type="password" required>
+        </label>
+
+        <button type="submit">SIGN UP</button>
+    </form>
+</body>
+</html>
