@@ -149,7 +149,9 @@ async def login_send(request: Request, email: Annotated[str,Form()],
         return templates.TemplateResponse(request=request,name="login.html",
                                           context={"ERROR_REGISTRATIN_FAILED":"Registration failed","email":email},
                                           status_code=status.HTTP_401_UNAUTHORIZED)
-    return templates.TemplateRespone(request=request,
-                                    name="login.html",
-                                    context={"SUCCESS": "Authentication complete", "email": email})
-    
+    return RedirectResponse(url="/dashboard",status_code=status.HTTP_303_SEE_OTHER)
+
+
+@app.get("/dashboard",response_class=HTMLResponse)
+async def dashboard(request:Request):
+    return templates.TemplateResponse(request=request,name="dashboard.html",context={})
